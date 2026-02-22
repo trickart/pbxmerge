@@ -37,17 +37,25 @@ struct MergeCommand: ParsableCommand {
         let outputPath = merged ?? local
 
         // 1. Parse
-        let baseProj: PBXProj
-        let localProj: PBXProj
-        let remoteProj: PBXProj
-        do {
-            baseProj   = try PBXProj(url: URL(fileURLWithPath: base))
-            localProj  = try PBXProj(url: URL(fileURLWithPath: local))
-            remoteProj = try PBXProj(url: URL(fileURLWithPath: remote))
-        } catch {
-            fputs("pbxmerge: parse error: \(error)\n", stderr)
-            throw ExitCode(2)
+        for (label, path) in [("base", base), ("local", local), ("remote", remote)] {
+            guard FileManager.default.isReadableFile(atPath: path) else {
+                fputs("pbxmerge: \(label): no such file: \(path)\n", stderr)
+                throw ExitCode(2)
+            }
         }
+
+        func parseFile(_ path: String, role: String) throws -> PBXProj {
+            do {
+                return try PBXProj(url: URL(fileURLWithPath: path))
+            } catch {
+                fputs("pbxmerge: \(role): \(path): \(error)\n", stderr)
+                throw ExitCode(2)
+            }
+        }
+
+        let baseProj   = try parseFile(base,   role: "base")
+        let localProj  = try parseFile(local,  role: "local")
+        let remoteProj = try parseFile(remote, role: "remote")
 
         // 2. Auto-merge
         let result = mergePBX(base: baseProj, local: localProj, remote: remoteProj)
@@ -105,7 +113,7 @@ struct MergeCommand: ParsableCommand {
         do {
             try finalProj.write(to: URL(fileURLWithPath: outputPath))
         } catch {
-            fputs("pbxmerge: write error: \(error)\n", stderr)
+            fputs("pbxmerge: write: \(outputPath): \(error)\n", stderr)
             throw ExitCode(2)
         }
 
