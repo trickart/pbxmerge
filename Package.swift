@@ -9,10 +9,16 @@ let package = Package(
         .executable(name: "pbxmerge", targets: ["pbxmerge"]),
         .library(name: "PBXProjKit", targets: ["PBXProjKit"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/apple/swift-argument-parser", from: "1.7.0"),
+    ],
     targets: [
         .executableTarget(
             name: "pbxmerge",
-            dependencies: ["PBXProjKit"]
+            dependencies: [
+                "PBXProjKit",
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+            ]
         ),
         .target(
             name: "PBXProjKit"

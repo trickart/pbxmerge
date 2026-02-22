@@ -24,6 +24,10 @@ public struct PBXProj: Sendable {
         }
     }
 
+    public init(document: PBXDocument) {
+        self.document = document
+    }
+
     public init(url: URL) throws {
         let string = try String(contentsOf: url, encoding: .utf8)
         try self.init(string: string)
