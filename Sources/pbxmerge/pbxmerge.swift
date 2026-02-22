@@ -3,10 +3,21 @@ import Foundation
 import PBXProjKit
 
 @main
-struct PBXMergeCommand: ParsableCommand {
+struct PBXMerge: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "pbxmerge",
         abstract: "3-way merge for .pbxproj files",
+        subcommands: [MergeCommand.self, ConfigCommand.self],
+        defaultSubcommand: MergeCommand.self
+    )
+}
+
+// MARK: - merge subcommand (default)
+
+struct MergeCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "merge",
+        abstract: "Perform a 3-way merge of .pbxproj files",
         usage: "pbxmerge <base> <local> <remote> [<merged>]"
     )
 
@@ -166,5 +177,32 @@ struct PBXMergeCommand: ParsableCommand {
             }
         }
         return nil
+    }
+}
+
+// MARK: - config subcommand
+
+struct ConfigCommand: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "config",
+        abstract: "Print .gitconfig / .gitattributes setup snippets"
+    )
+
+    mutating func run() {
+        print("""
+        # .gitconfig
+        [merge "pbxproj"]
+        \tname = Xcode project file merge
+        \tdriver = pbxmerge %O %A %B %A
+        \ttrustExitCode = true
+
+        [mergetool "pbxproj"]
+        \tcmd = pbxmerge "$BASE" "$LOCAL" "$REMOTE" "$MERGED"
+        \ttrustExitCode = true
+
+        # .gitattributes
+        *.pbxproj merge=pbxproj
+        """
+        )
     }
 }
