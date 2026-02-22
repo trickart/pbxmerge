@@ -499,10 +499,22 @@ private func threeWayMergeArray(base: PBXArray, local la: PBXArray, remote ra: P
         let byLocal  = localDeleted.contains  { elementsMatch($0, be) }
         let byRemote = remoteDeleted.contains { elementsMatch($0, be) }
         if !byLocal && !byRemote {
-            // Prefer local's version (preserves local comment/annotation updates).
-            let elem = la.elements.first { elementsMatch($0, be) }
-                    ?? ra.elements.first { elementsMatch($0, be) }
-                    ?? be
+            let localElem  = la.elements.first { elementsMatch($0, be) }
+            let remoteElem = ra.elements.first { elementsMatch($0, be) }
+            let elem: PBXArrayElement
+            if let l = localElem, let r = remoteElem {
+                // 3-way comment merge: if only remote changed the comment, prefer remote.
+                if case .string(let bs) = be.value,
+                   case .string(let ls) = l.value,
+                   case .string(let rs) = r.value,
+                   bs.comment == ls.comment, bs.comment != rs.comment {
+                    elem = r  // only remote changed the comment
+                } else {
+                    elem = l  // local changed, both changed, or neither changed → local wins
+                }
+            } else {
+                elem = localElem ?? remoteElem ?? be
+            }
             result.append(elem)
         }
         // Insertions anchored after base[i]: local first, then remote.

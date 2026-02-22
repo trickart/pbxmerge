@@ -421,6 +421,51 @@ struct MergeTests {
         #expect(uuids.contains("AA04"))
     }
 
+    @Test func remoteOnlyRenamesComment_commentPreserved() throws {
+        // base / local: AA02 /* fileA.swift */
+        // remote:       AA02 /* renamedA.swift */  (only remote changed the comment)
+        // Expected: merged result uses remote's comment "renamedA.swift".
+        let base = try makeProj("""
+        \t\tAA01 = { isa = PBXGroup; children = (AA02 /* fileA.swift */, AA03 /* fileB.swift */, ); };
+        \t\tAA02 = { isa = PBXFileReference; path = fileA.swift; };
+        \t\tAA03 = { isa = PBXFileReference; path = fileB.swift; };
+        """)
+        let local = try makeProj("""
+        \t\tAA01 = { isa = PBXGroup; children = (AA02 /* fileA.swift */, AA03 /* fileB.swift */, ); };
+        \t\tAA02 = { isa = PBXFileReference; path = fileA.swift; };
+        \t\tAA03 = { isa = PBXFileReference; path = fileB.swift; };
+        """)
+        let remote = try makeProj("""
+        \t\tAA01 = { isa = PBXGroup; children = (AA02 /* renamedA.swift */, AA03 /* fileB.swift */, ); };
+        \t\tAA02 = { isa = PBXFileReference; path = renamedA.swift; };
+        \t\tAA03 = { isa = PBXFileReference; path = fileB.swift; };
+        """)
+        let result = mergePBX(base: base, local: local, remote: remote)
+
+        #expect(!result.conflicts.contains(where: { $0.id == "AA01" }))
+
+        let map = objectMap(result.autoMerged)
+        guard case .dict(let d) = map["AA01"] else {
+            Issue.record("expected dict for AA01"); return
+        }
+        var childrenNode: PBXNode? = nil
+        for entry in d.entries {
+            if case .pair(let k, let v) = entry, k.value == "children" { childrenNode = v }
+        }
+        guard case .array(let arr) = childrenNode else {
+            Issue.record("expected children array"); return
+        }
+        // Find AA02's element and verify its comment was updated to remote's value.
+        let aa02elem = arr.elements.first {
+            if case .string(let s) = $0.value { return s.value == "AA02" }
+            return false
+        }
+        guard let elem = aa02elem, case .string(let s) = elem.value else {
+            Issue.record("AA02 not found in merged children"); return
+        }
+        #expect(s.comment == "renamedA.swift")
+    }
+
     @Test func bothDelete_nonArrayConflict_bothOptionAppliesDeletions() throws {
         // PBXGroup has both `children` (array) and `name` (string).
         // Both sides change `name` differently, which would make tryDeepMergeDict
