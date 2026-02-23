@@ -163,13 +163,21 @@ struct MergeCommand: ParsableCommand {
                 }
             case .string(let s):
                 print("  [\(label)] \(s.value)")
-            case .array:
-                print("  [\(label)] <array>")
+            case .array(let a):
+                let max = 6
+                let shown = a.elements.prefix(max)
+                let parts = shown.compactMap { elem -> String? in
+                    guard case .string(let s) = elem.value else { return nil }
+                    return s.comment.map { "\(s.value) /* \($0) */" } ?? s.value
+                }
+                let suffix = a.elements.count > max ? ", … (\(a.elements.count - max) more)" : ""
+                print("  [\(label)] (\(a.elements.count) item(s)): \(parts.joined(separator: ", "))\(suffix)")
             }
         }
 
         summarize(conflict.localValue, label: "local")
         summarize(conflict.remoteValue, label: "remote")
+        printArrayDiff(local: conflict.localValue, remote: conflict.remoteValue)
     }
 
     private func isaOfConflict(_ conflict: MergeConflict) -> String? {
@@ -185,6 +193,55 @@ struct MergeCommand: ParsableCommand {
             }
         }
         return nil
+    }
+
+    /// Extracts string-valued array elements from a PBXNode.
+    /// For .dict, looks at the first array-valued key among "children", "files".
+    /// For .array, returns all elements directly.
+    private func arrayStringElements(from node: PBXNode?) -> [PBXString] {
+        switch node {
+        case .array(let a):
+            return a.elements.compactMap {
+                if case .string(let s) = $0.value { s } else { nil }
+            }
+        case .dict(let d):
+            for entry in d.entries {
+                guard case .pair(let k, let v) = entry,
+                      k.value == "children" || k.value == "files",
+                      case .array(let a) = v else { continue }
+                return a.elements.compactMap {
+                    if case .string(let s) = $0.value { s } else { nil }
+                }
+            }
+            return []
+        default:
+            return []
+        }
+    }
+
+    /// Prints a "local only / remote only" diff for array elements found in the
+    /// conflict nodes. No-ops when both sides share all elements.
+    private func printArrayDiff(local: PBXNode?, remote: PBXNode?) {
+        let localElems  = arrayStringElements(from: local)
+        let remoteElems = arrayStringElements(from: remote)
+        guard !localElems.isEmpty || !remoteElems.isEmpty else { return }
+
+        let localSet  = Set(localElems.map  { $0.value })
+        let remoteSet = Set(remoteElems.map { $0.value })
+
+        let onlyLocal  = localElems.filter  { !remoteSet.contains($0.value) }
+        let onlyRemote = remoteElems.filter { !localSet.contains($0.value)  }
+        guard !onlyLocal.isEmpty || !onlyRemote.isEmpty else { return }
+
+        print("  diff:")
+        for s in onlyLocal {
+            let ann = s.comment.map { " /* \($0) */" } ?? ""
+            print("    local only : \(s.value)\(ann)")
+        }
+        for s in onlyRemote {
+            let ann = s.comment.map { " /* \($0) */" } ?? ""
+            print("    remote only: \(s.value)\(ann)")
+        }
     }
 }
 
