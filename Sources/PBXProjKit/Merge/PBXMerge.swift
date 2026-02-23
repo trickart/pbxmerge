@@ -337,36 +337,41 @@ public func buildFinalProj(autoMerged: PBXProj, resolutions: [(id: String, value
         return false
     }) else { return autoMerged }
 
-    guard case .pair(let objKey, .dict(var objDict)) = root.entries[objIdx] else { return autoMerged }
+    guard case .pair(let objKey, .dict(let objDict)) = root.entries[objIdx] else { return autoMerged }
 
     let resMap = Dictionary(resolutions.map { ($0.id, $0.value) }, uniquingKeysWith: { a, _ in a })
 
-    // Apply resolutions: remove or update existing entries
-    objDict.entries = objDict.entries.compactMap { entry -> PBXDictEntry? in
-        guard case .pair(let key, _) = entry else { return entry }
+    // Build the final (key, node) list by applying resolutions to existing entries.
+    var finalPairs: [(key: PBXString, node: PBXNode)] = []
+    for entry in objDict.entries {
+        guard case .pair(let key, let value) = entry else { continue }
         let uuid = key.value
-        guard let chosen = resMap[uuid] else { return entry }
-        if let node = chosen {
-            return .pair(key: key, value: node)
+        if let chosen = resMap[uuid] {
+            if let node = chosen {
+                finalPairs.append((key: key, node: node))  // replaced
+            }
+            // else: deleted — skip
         } else {
-            return nil  // deleted
+            finalPairs.append((key: key, node: value))     // unchanged
         }
     }
 
-    // For resolutions where the UUID wasn't already present (new insertions from remote)
-    let existingKeys = Set(objDict.entries.compactMap { entry -> String? in
-        if case .pair(let k, _) = entry { return k.value }
-        return nil
-    })
+    // Add entries for UUIDs not present in autoMerged's objects dict
+    // (occurs when local deleted a UUID that remote modified, and the user picks remote).
+    // These are inserted via rebuildObjectsDict so they land inside the correct section.
+    let existingUUIDs = Set(finalPairs.map { $0.key.value })
     for (id, value) in resolutions {
-        if !existingKeys.contains(id), let node = value {
-            objDict.entries.append(.pair(key: PBXString(value: id), value: node))
+        if !existingUUIDs.contains(id), let node = value {
+            finalPairs.append((key: PBXString(value: id), node: node))
         }
     }
 
-    // Also apply resolutions to root-level keys (for non-objects keys)
+    // Rebuild the objects dict with properly sorted entries and section comments.
+    let newObjDict = rebuildObjectsDict(finalPairs)
+
+    // Reconstruct root
     var newRoot = root
-    newRoot.entries[objIdx] = .pair(key: objKey, value: .dict(objDict))
+    newRoot.entries[objIdx] = .pair(key: objKey, value: .dict(newObjDict))
 
     // Apply root-level key resolutions (archiveVersion etc.)
     for (id, value) in resolutions {
@@ -386,6 +391,41 @@ public func buildFinalProj(autoMerged: PBXProj, resolutions: [(id: String, value
 
     let doc = PBXDocument(header: autoMerged.document.header, root: newRoot)
     return PBXProj(document: doc)
+}
+
+/// Rebuild an objects dict from a flat (key, node) list, inserting section comments
+/// in the same format used by buildObjectsDict (sorted by isa then uuid).
+private func rebuildObjectsDict(_ pairs: [(key: PBXString, node: PBXNode)]) -> PBXDict {
+    let sorted = pairs.sorted { a, b in
+        let isaA = isaOf(a.node) ?? ""
+        let isaB = isaOf(b.node) ?? ""
+        if isaA != isaB { return isaA < isaB }
+        return a.key.value < b.key.value
+    }
+
+    var entries: [PBXDictEntry] = []
+    var currentIsa: String? = nil
+
+    for item in sorted {
+        let isa = isaOf(item.node) ?? ""
+        if isa != currentIsa {
+            if let prev = currentIsa {
+                entries.append(.comment(" End \(prev) section "))
+                entries.append(.blankLine)
+            } else {
+                entries.append(.blankLine)
+            }
+            entries.append(.comment(" Begin \(isa) section "))
+            currentIsa = isa
+        }
+        entries.append(.pair(key: item.key, value: item.node))
+    }
+
+    if let last = currentIsa {
+        entries.append(.comment(" End \(last) section "))
+    }
+
+    return PBXDict(entries: entries, format: .multiline)
 }
 
 // MARK: - Key-level deep merge helpers

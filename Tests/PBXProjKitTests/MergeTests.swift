@@ -601,6 +601,46 @@ struct MergeTests {
         #expect(uuids == ["AA07", "AA02", "AA03", "AA08"])
     }
 
+    @Test func buildFinalProj_newUUID_appearsInsideCorrectSection() throws {
+        // Regression: local deleted BASE0001, remote modified it.
+        // User picks remote. BASE0001 must appear inside /* Begin PBXFileReference section */,
+        // not appended after /* End … section */ as bare text.
+        let base = try makeProj("""
+        \t\tBASE0001 /* original.swift */ = {isa = PBXFileReference; path = original.swift; };
+        """)
+        let local  = try makeProj("")  // local deleted the UUID
+        let remote = try makeProj("""
+        \t\tBASE0001 /* modified.swift */ = {isa = PBXFileReference; path = modified.swift; };
+        """)
+
+        let result = mergePBX(base: base, local: local, remote: remote)
+        #expect(result.conflicts.count == 1)
+        #expect(result.conflicts[0].id == "BASE0001")
+        #expect(result.conflicts[0].localValue == nil)
+        #expect(result.conflicts[0].remoteValue != nil)
+
+        // User picks remote's value
+        let resolutions = [(id: "BASE0001", value: result.conflicts[0].remoteValue)]
+        let finalProj = buildFinalProj(autoMerged: result.autoMerged, resolutions: resolutions)
+        let encoded = finalProj.encode()
+
+        // UUID must exist in the output
+        guard let uuidRange = encoded.range(of: "BASE0001") else {
+            Issue.record("BASE0001 not found in output")
+            return
+        }
+        // UUID must appear between Begin and End section comments
+        guard let beginRange = encoded.range(of: "/* Begin PBXFileReference section */"),
+              let endRange   = encoded.range(of: "/* End PBXFileReference section */") else {
+            Issue.record("PBXFileReference section comments not found")
+            return
+        }
+        #expect(uuidRange.lowerBound > beginRange.lowerBound,
+                "BASE0001 must appear after /* Begin PBXFileReference section */")
+        #expect(uuidRange.lowerBound < endRange.lowerBound,
+                "BASE0001 must appear before /* End PBXFileReference section */")
+    }
+
     @Test func fixtureBasedMerge() throws {
         guard let url = Bundle.module.url(
             forResource: "Fixture", withExtension: "pbxproj", subdirectory: "Fixtures"
