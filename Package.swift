@@ -16,12 +16,22 @@ let package = Package(
         .executableTarget(
             name: "pbxmerge",
             dependencies: [
+                "MergeKit",
                 "PBXProjKit",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
         ),
         .target(
+            name: "MergeKit",
+            dependencies: ["PBXProjKit"]
+        ),
+        .target(
             name: "PBXProjKit"
+        ),
+        .testTarget(
+            name: "MergeKitTests",
+            dependencies: ["MergeKit", "PBXProjKit"],
+            resources: [.copy("Fixtures")]
         ),
         .testTarget(
             name: "PBXProjKitTests",

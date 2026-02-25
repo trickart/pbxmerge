@@ -1,4 +1,4 @@
-// MARK: - Public types
+import PBXProjKit
 
 public struct MergeConflict: Sendable {
     public let id: String

@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import MergeKit
 import PBXProjKit
 
 @main

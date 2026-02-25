@@ -1,6 +1,7 @@
 import Testing
 import Foundation
-@testable import PBXProjKit
+import PBXProjKit
+@testable import MergeKit
 
 @Suite("PBXMerge")
 struct MergeTests {
