@@ -13,8 +13,6 @@ swift test
 
 # テスト（スイート絞り込み）
 swift test --filter MergeTests
-swift test --filter PBXParser
-swift test --filter RoundTrip
 
 # CLI 実行
 swift run pbxmerge <base> <local> <remote> [<merged>]
@@ -27,24 +25,13 @@ swift run pbxmerge config   # .gitconfig / .gitattributes 設定スニペット�
 
 ```
 CLI (Sources/pbxmerge/)
-  └─ PBXProjKit (Sources/PBXProjKit/)
-       ├─ Raw AST レイヤー  ← マージはここだけを使う
-       │    PBXScanner → PBXParser → PBXDocument/PBXNode
-       │    PBXEncoder: PBXDocument → String
-       │    PBXProj: parse / encode / write の窓口
-       └─ Merge/
-            PBXMerge.swift  ← 3-way マージロジック
+  ├─ MergeKit (Sources/MergeKit/)
+  │    PBXMerge.swift  ← 3-way マージロジック
+  └─ PBXProjKit (外部パッケージ: trickart/PBXProjKit)
+       pbxproj の parse / encode ライブラリ
 ```
 
-### 主要な型（PBXNode.swift）
-
-- `PBXDocument` — ヘッダ文字列 + ルート `PBXDict`
-- `PBXNode` — `.string(PBXString)` / `.array(PBXArray)` / `.dict(PBXDict)` の再帰 enum
-- `PBXDict.entries: [PBXDictEntry]` — `.pair(key:value:)` / `.comment(String)` / `.blankLine` の混在列
-- `PBXString` — `value` + `quoted` + `comment`（`/* ... */` アノテーション）
-- `PBXArray.elements: [PBXArrayElement]` — 各要素は `PBXNode` のラッパー
-
-### マージの仕組み（PBXMerge.swift）
+### マージの仕組み（MergeKit/PBXMerge.swift）
 
 公開 API は 2 つ:
 
@@ -77,6 +64,4 @@ ArgumentParser を使ったサブコマンド構成:
 
 ### テスト
 
-- `MergeTests.swift` — `makeProj(_:)` ヘルパーで最小 PBXProj 文字列を組み立て、マージ挙動を検証
-- `RoundTripTests.swift` — `Tests/Fixtures/OSS/` の 20 件の実ファイルで parse→encode の同一性を検証
-- OSS フィクスチャの取得: `Scripts/fetch_fixtures.sh`（gh CLI + jq が必要）
+- `MergeKitTests/MergeTests.swift` — `makeProj(_:)` ヘルパーで最小 PBXProj 文字列を組み立て、マージ挙動を検証

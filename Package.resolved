@@ -1,6 +1,15 @@
 {
-  "originHash" : "49ea5484f70e3dcc2fe629a4664b778217efe5e08f3dc56ebfb0e784350733a1",
+  "originHash" : "d3ff61a77bf81d2be91388234844a77cfd4067b5aec39e0beabb6e3b6cc3a172",
   "pins" : [
+    {
+      "identity" : "pbxprojkit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/trickart/PBXProjKit.git",
+      "state" : {
+        "revision" : "6330798d657cf47e347faf1c8cec0ce0f091273e",
+        "version" : "1.0.0"
+      }
+    },
     {
       "identity" : "swift-argument-parser",
       "kind" : "remoteSourceControl",

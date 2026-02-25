@@ -7,35 +7,30 @@ let package = Package(
     name: "pbxmerge",
     products: [
         .executable(name: "pbxmerge", targets: ["pbxmerge"]),
-        .library(name: "PBXProjKit", targets: ["PBXProjKit"]),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.7.0"),
+        .package(url: "https://github.com/trickart/PBXProjKit.git", from: "1.0.0"),
     ],
     targets: [
         .executableTarget(
             name: "pbxmerge",
             dependencies: [
                 "MergeKit",
-                "PBXProjKit",
+                .product(name: "PBXProjKit", package: "PBXProjKit"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
         ),
         .target(
             name: "MergeKit",
-            dependencies: ["PBXProjKit"]
-        ),
-        .target(
-            name: "PBXProjKit"
+            dependencies: [.product(name: "PBXProjKit", package: "PBXProjKit")]
         ),
         .testTarget(
             name: "MergeKitTests",
-            dependencies: ["MergeKit", "PBXProjKit"],
-            resources: [.copy("Fixtures")]
-        ),
-        .testTarget(
-            name: "PBXProjKitTests",
-            dependencies: ["PBXProjKit"],
+            dependencies: [
+                "MergeKit",
+                .product(name: "PBXProjKit", package:"PBXProjKit"),
+            ],
             resources: [.copy("Fixtures")]
         ),
     ]
